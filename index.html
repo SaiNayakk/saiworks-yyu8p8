@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="referrer" content="no-referrer">
+<title>Locked</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1c1c1a; --muted:#6b6a65; --line:#e4e2dc; --accent:#1f5f4a; --err:#a33; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --card:#1e1e1c; --ink:#ecebe6; --muted:#9a9890; --line:#2e2d2a; --accent:#6fc2a0; --err:#e07a7a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100dvh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding:16px; }
+  main { width:100%; max-width:380px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  h1 { font-size:15px; font-weight:600; margin:0 0 12px; color:var(--muted); letter-spacing:.02em; }
+  input { width:100%; font:inherit; font-size:18px; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
+          background:var(--bg); color:var(--ink); letter-spacing:.08em; }
+  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  button { margin-top:10px; width:100%; font:inherit; font-weight:600; padding:12px; border:0; border-radius:10px;
+           background:var(--accent); color:var(--card); cursor:pointer; }
+  button:disabled { opacity:.6; }
+  .err { color:var(--err); font-size:14px; min-height:21px; margin:8px 0 0; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .row:first-child { padding-top:0; }
+  .name { font-weight:600; }
+  .num { color:var(--muted); font-variant-numeric:tabular-nums; }
+  a.btn { text-decoration:none; color:var(--accent); font-weight:600; border:1px solid var(--line); border-radius:999px; padding:6px 14px; white-space:nowrap; }
+  .addr { padding-top:14px; }
+  .addr p { margin:4px 0 12px; }
+  .lock { margin-top:14px; background:none; color:var(--muted); font-weight:500; padding:6px; }
+</style>
+</head>
+<body>
+<main>
+  <form class="card" id="gate" autocomplete="off">
+    <h1>Enter code</h1>
+    <input id="code" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Code" autofocus>
+    <button id="go">Open</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+  <section class="card" id="out" hidden></section>
+</main>
+<script>
+const BOX = {"iter":600000,"salt":"2RqNNhAyl+PudTcT0SxYsg==","iv":"DNV/2Lo36VsmcI1L","data":"7SH4+E0hM/PxiHAdGHmOW31aaIpkprsYG4h9a9Da1BkmjvsjtIneBfb3XT0doZ2Krgv2+UUEeRhksZ5HHL9PSyYui3+wyvV2FMNedn4/Uqxr02aYm+EKZuExqn+k+FPYEbMThAI7BZ0ZnlFZot0ahTyB4pKka6ZoZ+Z8OFlp7GxF5eGX+pobxQPqh8+FFo1w5W55BbuXn7OyUziWkJ83zJTlekjYljj9SNPJ9L7bXsjPsaLyu/C1Oj5qjP6ngZ29ATO6QugHdBVArmrCoZ73P1Sus+uifNd+rSsfNuaWULGBvGXJsO86y9m1FTKh560B294HXUClW0sTYoRBYYvoy03Q7Z4UkBot33dq0JhBRveE3V6QEyd9quV555WWaQeV6Xuj6KEOAPw7ATk2OgEV+a62WUCKZko+MboLVqqEcD5n/amkhb8jb2pUR1Qh8EepM8fVVOv/5KBLXDykFi6MgQ/OSw=="};
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function open(code) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt:b64(BOX.salt), iterations:BOX.iter },
+                                            base, { name:'AES-GCM', length:256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64(BOX.iv) }, key, b64(BOX.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+function show(d) {
+  const out = document.getElementById('out');
+  out.innerHTML = d.people.map(p => `<div class="row"><div><div class="name">${esc(p.name)}</div><div class="num">${esc(p.display)}</div></div>
+      <a class="btn" href="tel:${esc(p.phone)}">Call</a></div>`).join('') +
+    `<div class="addr"><div class="name">Address</div><p>${d.address.lines.map(esc).join('<br>')}</p>
+      <a class="btn" href="${esc(d.address.map)}" target="_blank" rel="noopener noreferrer">Open in Maps</a></div>
+     <button class="lock" type="button" onclick="location.reload()">Lock</button>`;
+  document.getElementById('gate').hidden = true;
+  out.hidden = false;
+}
+
+document.getElementById('gate').addEventListener('submit', async e => {
+  e.preventDefault();
+  const go = document.getElementById('go'), err = document.getElementById('err');
+  go.disabled = true; err.textContent = '';
+  try { show(await open(document.getElementById('code').value)); }
+  catch { err.textContent = 'That code did not work.'; }
+  go.disabled = false;
+});
+</script>
+</body>
+</html>
