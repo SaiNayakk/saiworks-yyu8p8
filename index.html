@@ -14,41 +14,157 @@
          font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding:16px; }
   main { width:100%; max-width:380px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card:focus { outline:none; }
+  .card:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   h1 { font-size:15px; font-weight:600; margin:0 0 12px; color:var(--muted); letter-spacing:.02em; }
   input { width:100%; font:inherit; font-size:18px; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
           background:var(--bg); color:var(--ink); letter-spacing:.08em; }
   input:focus { outline:2px solid var(--accent); outline-offset:1px; }
-  button { margin-top:10px; width:100%; font:inherit; font-weight:600; padding:12px; border:0; border-radius:10px;
-           background:var(--accent); color:var(--card); cursor:pointer; }
-  button:disabled { opacity:.6; }
+  input[aria-invalid="true"] { border-color:var(--err); }
+  button { margin-top:10px; width:100%; min-height:44px; font:inherit; font-weight:600; padding:12px; border:0; border-radius:10px;
+           background:var(--accent); color:var(--card); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+  button:focus-visible, a.btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button:disabled { opacity:.7; cursor:wait; }
+  .spinner { width:16px; height:16px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%;
+             animation:spin .7s linear infinite; flex-shrink:0; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation:none; border-right-color:currentColor; opacity:.6; } }
   .err { color:var(--err); font-size:14px; min-height:21px; margin:8px 0 0; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
   .row:first-child { padding-top:0; }
-  .name { font-weight:600; }
-  .num { color:var(--muted); font-variant-numeric:tabular-nums; }
-  a.btn { text-decoration:none; color:var(--accent); font-weight:600; border:1px solid var(--line); border-radius:999px; padding:6px 14px; white-space:nowrap; }
+  .row > div { min-width:0; }
+  .name { font-weight:600; overflow-wrap:anywhere; }
+  .num { color:var(--muted); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  a.btn { display:inline-flex; align-items:center; min-height:36px; text-decoration:none; color:var(--accent); font-weight:600;
+          border:1px solid var(--line); border-radius:999px; padding:6px 14px; white-space:nowrap; flex-shrink:0; }
   .addr { padding-top:14px; }
-  .addr p { margin:4px 0 12px; }
-  .lock { margin-top:14px; background:none; color:var(--muted); font-weight:500; padding:6px; }
+  .addr p { margin:4px 0 12px; overflow-wrap:anywhere; }
+  .actions { margin-top:16px; display:grid; gap:4px; }
+  .lock { margin-top:4px; background:none; color:var(--muted); font-weight:500; padding:8px; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 </style>
 </head>
 <body>
 <main>
   <form class="card" id="gate" autocomplete="off">
     <h1>Enter code</h1>
-    <input id="code" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Code" autofocus>
-    <button id="go">Open</button>
-    <p class="err" id="err" role="alert"></p>
+    <input id="code" type="text" autocomplete="one-time-code" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Code" aria-describedby="err" autofocus>
+    <button id="go" type="submit">Open</button>
+    <p class="err" id="err" role="alert" aria-live="assertive"></p>
   </form>
-  <section class="card" id="out" hidden></section>
+  <section class="card" id="out" tabindex="-1" aria-label="Contact card" hidden></section>
+  <p class="sr-only" id="live" aria-live="polite"></p>
 </main>
 <script>
 const BOX = {"iter":600000,"salt":"2RqNNhAyl+PudTcT0SxYsg==","iv":"DNV/2Lo36VsmcI1L","data":"7SH4+E0hM/PxiHAdGHmOW31aaIpkprsYG4h9a9Da1BkmjvsjtIneBfb3XT0doZ2Krgv2+UUEeRhksZ5HHL9PSyYui3+wyvV2FMNedn4/Uqxr02aYm+EKZuExqn+k+FPYEbMThAI7BZ0ZnlFZot0ahTyB4pKka6ZoZ+Z8OFlp7GxF5eGX+pobxQPqh8+FFo1w5W55BbuXn7OyUziWkJ83zJTlekjYljj9SNPJ9L7bXsjPsaLyu/C1Oj5qjP6ngZ29ATO6QugHdBVArmrCoZ73P1Sus+uifNd+rSsfNuaWULGBvGXJsO86y9m1FTKh560B294HXUClW0sTYoRBYYvoy03Q7Z4UkBot33dq0JhBRveE3V6QEyd9quV555WWaQeV6Xuj6KEOAPw7ATk2OgEV+a62WUCKZko+MboLVqqEcD5n/amkhb8jb2pUR1Qh8EepM8fVVOv/5KBLXDykFi6MgQ/OSw=="};
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+function escVCard(s) {
+  return String(s ?? '')
+    .replace(/\r\n|\r/g, '\n')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
+}
+
+function escVCardUri(s) {
+  return String(s ?? '').replace(/[\r\n]+/g, '').trim();
+}
+
+function foldVCardLine(line) {
+  const enc = new TextEncoder();
+  const out = [];
+  let cur = '';
+  let curBytes = 0;
+  let limit = 75;
+  for (const ch of String(line)) {
+    const b = enc.encode(ch).length;
+    if (cur && curBytes + b > limit) {
+      out.push(cur);
+      cur = ' ' + ch;
+      curBytes = 1 + b;
+      limit = 75;
+    } else {
+      cur += ch;
+      curBytes += b;
+    }
+  }
+  if (cur) out.push(cur);
+  return out.join('\r\n');
+}
+
+function formatStructuredName(name) {
+  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${escVCard(parts[parts.length - 1])};${escVCard(parts.slice(0, -1).join(' '))};;;`;
+  }
+  if (parts.length === 1) {
+    return `;${escVCard(parts[0])};;;`;
+  }
+  return ';;;;';
+}
+
+function buildVCard(d) {
+  const people = Array.isArray(d && d.people) ? d.people : [];
+  if (!people.length) return '';
+  const addrLines = d.address && Array.isArray(d.address.lines)
+    ? d.address.lines.map(l => String(l ?? '').trim()).filter(Boolean)
+    : [];
+  const mapUrl = d.address && d.address.map ? escVCardUri(d.address.map) : '';
+  const cards = people.map(p => {
+    const lines = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      `FN:${escVCard(p.name || '')}`,
+      `N:${formatStructuredName(p.name)}`
+    ];
+    const tel = String(p.phone || p.display || '').replace(/[\r\n]+/g, '').trim();
+    if (tel) lines.push(`TEL;TYPE=CELL:${tel}`);
+    if (addrLines.length) lines.push(`ADR;TYPE=HOME:;;${escVCard(addrLines.join(', '))};;;;`);
+    if (mapUrl) lines.push(`URL:${mapUrl}`);
+    lines.push('END:VCARD');
+    return lines.map(foldVCardLine).join('\r\n');
+  });
+  return cards.join('\r\n') + '\r\n';
+}
+
+function announce(msg) {
+  const live = document.getElementById('live');
+  if (!live) return;
+  live.textContent = '';
+  requestAnimationFrame(() => { live.textContent = msg; });
+}
+
+async function saveContacts(d) {
+  const vcf = buildVCard(d);
+  if (!vcf) return;
+  const file = new File([vcf], 'contacts.vcf', { type: 'text/vcard;charset=utf-8' });
+  if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+    try {
+      await navigator.share({ files: [file], title: 'Contacts' });
+      announce('Contacts ready to share.');
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'contacts.vcf';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  announce('Contacts file downloaded.');
+}
+
 async function open(code) {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  const norm = String(code).normalize('NFC').trim().toLowerCase();
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm), 'PBKDF2', false, ['deriveKey']);
   const key = await crypto.subtle.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt:b64(BOX.salt), iterations:BOX.iter },
                                             base, { name:'AES-GCM', length:256 }, false, ['decrypt']);
   const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64(BOX.iv) }, key, b64(BOX.data));
@@ -57,22 +173,58 @@ async function open(code) {
 
 function show(d) {
   const out = document.getElementById('out');
-  out.innerHTML = d.people.map(p => `<div class="row"><div><div class="name">${esc(p.name)}</div><div class="num">${esc(p.display)}</div></div>
-      <a class="btn" href="tel:${esc(p.phone)}">Call</a></div>`).join('') +
-    `<div class="addr"><div class="name">Address</div><p>${d.address.lines.map(esc).join('<br>')}</p>
-      <a class="btn" href="${esc(d.address.map)}" target="_blank" rel="noopener noreferrer">Open in Maps</a></div>
-     <button class="lock" type="button" onclick="location.reload()">Lock</button>`;
+  const peopleHtml = (d.people || []).map(p => `<div class="row"><div><div class="name">${esc(p.name)}</div><div class="num">${esc(p.display)}</div></div>
+      <a class="btn" href="tel:${esc(p.phone)}">Call</a></div>`).join('');
+  const addrHtml = d.address ? `<div class="addr"><div class="name">Address</div><p>${(d.address.lines || []).map(esc).join('<br>')}</p>
+      <a class="btn" href="${esc(d.address.map)}" target="_blank" rel="noopener noreferrer">Open in Maps</a></div>` : '';
+  out.innerHTML = peopleHtml + addrHtml +
+    `<div class="actions"><button type="button" id="save-vcf">Add to contacts</button>
+      <button class="lock" type="button" id="lock-btn">Lock</button></div>`;
+  document.getElementById('save-vcf').addEventListener('click', () => saveContacts(d));
+  document.getElementById('lock-btn').addEventListener('click', () => location.reload());
   document.getElementById('gate').hidden = true;
   out.hidden = false;
+  out.focus();
+  announce('Card unlocked.');
 }
 
-document.getElementById('gate').addEventListener('submit', async e => {
+const gate = document.getElementById('gate');
+const codeEl = document.getElementById('code');
+const go = document.getElementById('go');
+const errEl = document.getElementById('err');
+
+codeEl.focus();
+
+codeEl.addEventListener('input', () => {
+  if (codeEl.hasAttribute('aria-invalid')) {
+    codeEl.removeAttribute('aria-invalid');
+    errEl.textContent = '';
+  }
+});
+
+gate.addEventListener('submit', async e => {
   e.preventDefault();
-  const go = document.getElementById('go'), err = document.getElementById('err');
-  go.disabled = true; err.textContent = '';
-  try { show(await open(document.getElementById('code').value)); }
-  catch { err.textContent = 'That code did not work.'; }
-  go.disabled = false;
+  if (go.disabled) return;
+  go.disabled = true;
+  go.setAttribute('aria-busy', 'true');
+  go.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Unlocking…</span>';
+  codeEl.readOnly = true;
+  codeEl.removeAttribute('aria-invalid');
+  errEl.textContent = '';
+  announce('Unlocking card.');
+  await new Promise(r => requestAnimationFrame(r));
+  try {
+    show(await open(codeEl.value));
+  } catch {
+    errEl.textContent = 'That code did not work.';
+    codeEl.setAttribute('aria-invalid', 'true');
+    codeEl.readOnly = false;
+    go.disabled = false;
+    go.removeAttribute('aria-busy');
+    go.textContent = 'Open';
+    codeEl.focus();
+    codeEl.select();
+  }
 });
 </script>
 </body>
